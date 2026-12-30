@@ -277,9 +277,25 @@ pub fn install_fonts(ctx: &egui::Context, chinese_first: bool) {
     };
     let latin = load_all(&mut fonts, scripts.latin);
     let zh = load_all(&mut fonts, scripts.zh);
-    let ja = load_all(&mut fonts, scripts.ja);
+    let mut ja = load_all(&mut fonts, scripts.ja);
     let ko = load_all(&mut fonts, scripts.ko);
     let symbols = load_all(&mut fonts, scripts.symbols);
+
+    // Windows can be installed without the optional Japanese font pack.
+    // Resolve the portable fallback from the executable, never the video's directory.
+    if ja.is_empty()
+        && let Ok(exe) = std::env::current_exe()
+        && let Some(root) = exe.parent()
+        && let Ok(bytes) = std::fs::read(root.join("fonts/NotoSansCJK-Regular.ttc"))
+        && bytes.starts_with(b"ttcf")
+    {
+        let name = "portable:NotoSansCJK-JP".to_owned();
+        fonts.font_data.insert(
+            name.clone(),
+            Arc::new(FontData::from_blob(Arc::new(bytes), 0)),
+        );
+        ja.push(name);
+    }
 
     // Otherwise Japanese goes first, since kana-only text is the most common reason to need
     // a fallback at all.
