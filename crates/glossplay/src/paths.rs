@@ -99,6 +99,25 @@ fn save_to(
         }
     }
     let text = cfg.to_toml();
+    // Settings can include API keys. Protect new files as well as configs
+    // created by older versions before writing any secrets.
+    #[cfg(unix)]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(false)
+            .mode(0o600)
+            .open(path)?;
+        if file.metadata()?.permissions().mode() & 0o077 != 0 {
+            file.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        }
+        file.set_len(0)?;
+        file.write_all(text.as_bytes())?;
+    }
+    #[cfg(not(unix))]
     std::fs::write(path, &text)?;
     *seen = Some(text);
     Ok(())
@@ -147,6 +166,34 @@ mod tests {
         assert_eq!(on_disk.asr.model_path, r"E:\models\large.bin");
         assert_eq!(on_disk.player.volume, 44.0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saved_secrets_are_private_to_the_user() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = gp_core::scratch::TempDir::new("gp-key");
+        let path = temp.join("config.toml");
+        let mut cfg = Config::default();
+        cfg.jimaku.api_key = "private-example-key".into();
+        assert!(!format!("{cfg:?}").contains("private-example-key"));
+        for existing in [false, true] {
+            if existing {
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            }
+            save_to(&path, &mut cfg, &mut None).unwrap();
+            assert_eq!(
+                std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+            assert_eq!(
+                Config::from_toml(&std::fs::read_to_string(&path).unwrap())
+                    .unwrap()
+                    .jimaku
+                    .api_key,
+                "private-example-key"
+            );
+        }
     }
 
     #[test]

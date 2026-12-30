@@ -19,6 +19,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub enum Msg {
+    Jimaku {
+        generation: u64,
+        request: u64,
+        result: Result<crate::jimaku::Reply, AiError>,
+    },
     TrackLoaded {
         generation: u64,
         track: usize,

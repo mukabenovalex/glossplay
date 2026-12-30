@@ -26,6 +26,7 @@ pub struct SubtitlePicks {
     pick_secondary: Option<Secondary>,
     toggle_asr: bool,
     add_file: bool,
+    jimaku: bool,
     save_srt: Option<bool>,
     pick_audio: Option<i64>,
     toggle_autopause: bool,
@@ -50,6 +51,7 @@ impl SubtitlePicks {
             pick_secondary: None,
             toggle_asr: false,
             add_file: false,
+            jimaku: false,
             save_srt: None,
             pick_audio: None,
             toggle_autopause: false,
@@ -134,6 +136,7 @@ impl eframe::App for App {
             .show(ui, |ui| self.stage(ui));
         self.word_popup(&ctx);
         self.search_window(&ctx);
+        self.jimaku_window(&ctx);
         self.settings_window(&ctx);
         self.help_window(&ctx);
         self.info_window(&ctx);
@@ -371,6 +374,8 @@ impl App {
                     self.info_open = false;
                 } else if self.settings_draft.is_some() {
                     self.settings_draft = None;
+                } else if self.jimaku.open {
+                    self.cancel_jimaku(true);
                 } else if self.search_ui.open {
                     self.close_search();
                 } else if self.popup.is_some() {
@@ -438,6 +443,7 @@ impl App {
             || self.asr_setup.dialog_open
             || self.tts_setup.dialog_open
             || self.search_ui.open
+            || self.jimaku.open
     }
 
     pub fn controls_visible(&self) -> bool {
@@ -1176,6 +1182,17 @@ impl App {
                 p.pick_secondary = Some(Secondary::Off);
             }
             ui.separator();
+            if !s.is_url() {
+                ui.horizontal(|ui| {
+                    if ui.button(t(Tr::JimakuMenu)).clicked() {
+                        p.jimaku = true;
+                        ui.close();
+                    }
+                    if settings_gear(ui, SettingsTab::Subtitles) {
+                        p.open_settings = Some(Some(SettingsTab::Subtitles));
+                    }
+                });
+            }
             let label = if asr_running {
                 t(Tr::StopTranscribing)
             } else {
@@ -1319,6 +1336,7 @@ impl App {
             pick_secondary,
             toggle_asr,
             add_file,
+            jimaku,
             save_srt,
             pick_audio,
             toggle_autopause,
@@ -1383,6 +1401,12 @@ impl App {
         }
         if open_search {
             self.open_search(None);
+        }
+        if jimaku {
+            self.manual_jimaku();
+        }
+        if pick_primary.is_some() || pick_secondary.is_some() || toggle_asr {
+            self.cancel_jimaku(false);
         }
         if let Some(choice) = pick_primary {
             self.select_primary(choice);

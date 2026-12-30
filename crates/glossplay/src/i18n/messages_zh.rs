@@ -5,6 +5,29 @@ use super::messages::Tr;
 
 pub fn text(key: Tr) -> &'static str {
     match key {
+        Tr::JimakuMenu => "在 Jimaku 查找日语字幕…",
+        Tr::JimakuEnable => "自动下载日语字幕并将视频语言设为日语",
+        Tr::JimakuPrivacy => {
+            "本地视频缺少日语文本字幕时，仅向 Jimaku 发送剧名和集数，不发送视频或音频。"
+        }
+        Tr::JimakuKeyHelp => "密钥保存在 config.toml，也可以使用环境变量 JIMAKU_API_KEY。",
+        Tr::JimakuGetKey => "在 jimaku.cc/account 获取 API 密钥",
+        Tr::JimakuLang => "在语言设置中选择日语以恢复自动搜索。",
+        Tr::JimakuKey => "请在设置 → 字幕中输入 Jimaku 密钥。",
+        Tr::JimakuTitle => "动画名称",
+        Tr::JimakuEpisode => "集数",
+        Tr::JimakuPickEntry => "选择剧集和季",
+        Tr::JimakuPickFile => "请选择字幕。后续集数将优先使用此版本。",
+        Tr::JimakuNone => "未找到匹配项。请在字幕 → Jimaku 中检查标题和集数。",
+        Tr::JimakuUnknown => "无法识别集数。请在字幕 → Jimaku 中填写。",
+        Tr::JimakuInvalid => "Jimaku 拒绝了密钥，请检查设置 → 字幕。",
+        Tr::JimakuLimit => "已达到 Jimaku 请求上限。请稍后再试。",
+        Tr::JimakuFailed => "Jimaku 暂时不可用，请稍后重试。",
+        Tr::JimakuBroken => "无法读取字幕，请选择其他版本。",
+        Tr::JimakuLoaded => "已加载日语字幕",
+        Tr::JimakuAll => "本季所有文件",
+        Tr::JimakuCache => "已加载字幕，但无法缓存。",
+
         // Control bar.
         Tr::PlayHint => "播放（空格）",
         Tr::PauseHint => "暂停（空格）",

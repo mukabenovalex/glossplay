@@ -13,6 +13,8 @@ mod help_ui;
 mod i18n;
 mod icon;
 mod info;
+mod jimaku;
+mod jimaku_match;
 mod jobs;
 mod keys;
 mod online;
@@ -138,7 +140,9 @@ fn main() {
         let mut value = || args.next().unwrap_or_default();
         match arg.as_str() {
             "--help" | "-h" => return println!("{HELP}"),
-            "--version" | "-V" => return println!("glossplay {}", env!("CARGO_PKG_VERSION")),
+            "--version" | "-V" => {
+                return println!("glossplay {}-jimaku.1", env!("CARGO_PKG_VERSION"));
+            }
             "--selftest" => is_selftest = true,
             "--seconds" => plan.seconds = value().parse().unwrap_or(6.0),
             "--at" => plan.at = value().parse().ok(),
@@ -256,7 +260,7 @@ fn main() {
         selftest: is_selftest.then_some(plan),
     };
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Glossplay")
+        .with_title("Glossplay · Jimaku")
         .with_inner_size(size)
         .with_min_inner_size([640.0, 360.0])
         .with_drag_and_drop(true);

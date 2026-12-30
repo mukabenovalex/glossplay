@@ -2,6 +2,7 @@ pub mod anki;
 pub mod asr;
 pub mod download;
 mod http;
+pub mod jimaku;
 pub mod torrserver;
 pub mod torznab;
 pub mod translate;

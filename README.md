@@ -1,5 +1,11 @@
 # Glossplay
 
+## Jimaku edition
+
+This fork of [Magerko/glossplay](https://github.com/Magerko/glossplay) adds automatic Japanese subtitle lookup for local episodes. [Get a Jimaku API key](https://jimaku.cc/account), enable **Settings → Subtitles → Jimaku** and enter the key or set `JIMAKU_API_KEY`. Enabling it sets the video language to Japanese. Automatic lookup sends a title and episode number to Jimaku when no Japanese text track or cached copy is available. If several releases match, pick one to use for the season. **Subtitles → Find Japanese subtitles on Jimaku…** lets you correct a title or release. See the [Russian guide](docs/jimaku.ru.md).
+
+The release links below refer to the original project. Those binaries do not include this fork’s changes.
+
 **English** · [Русский](README.ru.md) · [Українська](README.uk.md) · [中文](README.zh.md)
 
 [![Release](https://img.shields.io/github/v/release/Magerko/glossplay?label=release&color=5EC9A8)](https://github.com/Magerko/glossplay/releases/latest)

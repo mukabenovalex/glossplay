@@ -60,6 +60,7 @@ pub struct App {
     pub player: Player,
     pub video: VideoSurface,
     pub jobs: Jobs,
+    pub jimaku: crate::jimaku::State,
     pub session: Option<Session>,
     generation: u64,
     pub snap: Snapshot,
@@ -236,6 +237,7 @@ impl App {
             player,
             video: VideoSurface::new(render),
             jobs,
+            jimaku: Default::default(),
             pending_url: None,
             session: None,
             generation: 0,
@@ -359,6 +361,7 @@ impl App {
             .and_then(gp_core::SubFormat::from_extension)
             .is_some();
         if is_subtitle && self.session.is_some() {
+            self.cancel_jimaku(false);
             self.add_external_subtitle(media.to_owned(), None, true);
             return;
         }
@@ -383,6 +386,7 @@ impl App {
                 .map_or_else(|_| media.to_owned(), |p| p.to_string_lossy().into_owned())
         };
         let media = media.as_str();
+        self.jimaku = Default::default();
         self.generation += 1;
         self.tokens.clear();
         self.popup = None;
@@ -545,12 +549,8 @@ impl App {
                 self.ensure_loaded(i);
             }
         }
-        let no_text = self
-            .session
-            .as_ref()
-            .is_some_and(|s| !s.tracks.iter().any(SubTrack::is_text));
-        if no_text && self.cfg.asr.enabled {
-            self.start_asr();
+        if !self.auto_jimaku() {
+            self.auto_asr_if_needed();
         }
     }
 
@@ -848,6 +848,13 @@ impl App {
                 self.panel_busy = false;
             }
             match msg {
+                Msg::Jimaku {
+                    generation,
+                    request,
+                    result,
+                } if Some(generation) == current => {
+                    self.jimaku_result(request, result);
+                }
                 Msg::TrackLoaded {
                     generation,
                     track,
@@ -997,6 +1004,10 @@ impl App {
     /// Asks for translations a little ahead of the playhead, so they are ready on time, and
     /// when nothing there has to go now, for the lines shown in the sidebar.
     fn request_translations(&mut self) {
+        // A temporary default (e.g. the Russian track) is not the text to translate.
+        if self.jimaku.pending_auto() {
+            return;
+        }
         let Some(s) = &mut self.session else { return };
         if s.secondary != Secondary::Translate {
             return;
@@ -1234,6 +1245,8 @@ impl App {
         }
         let shell_changed = new.general.shell_integration != self.cfg.general.shell_integration;
         let (old_tts, old_lang) = (self.cfg.tts.clone(), self.cfg.general.native_lang.clone());
+        let lookup_changed =
+            self.cfg.jimaku != new.jimaku || self.cfg.general.learn_lang != new.general.learn_lang;
         self.cfg = new;
         crate::components::set_root(&self.cfg.general.components_dir);
         let tts = &self.cfg.tts;
@@ -1270,6 +1283,34 @@ impl App {
         }
         self.translator = make_translator(&self.cfg);
         self.trainer.autopause = self.cfg.training.autopause;
+        if lookup_changed {
+            let deferred = self.jimaku.pending_auto();
+            self.cancel_jimaku(false);
+            if !self.auto_jimaku() {
+                // Turning auto-lookup on while a video is playing should also
+                // select an existing Japanese text track without a network trip.
+                if self.cfg.jimaku.enabled
+                    && self.cfg.general.learn_lang == "ja"
+                    && self.session.as_ref().is_some_and(|s| {
+                        !s.is_url()
+                            && s.tracks_discovered
+                            && s.tracks
+                                .iter()
+                                .any(|tr| tr.is_text() && tr.track.lang.as_deref() == Some("ja"))
+                    })
+                {
+                    self.choose_default_tracks();
+                    if let Some((primary, secondary)) =
+                        self.session.as_ref().map(|s| (s.primary, s.secondary))
+                    {
+                        self.select_primary(primary);
+                        self.set_secondary(secondary);
+                    }
+                } else if deferred {
+                    self.auto_asr_if_needed();
+                }
+            }
+        }
         self.ffmpeg = tools::locate("ffmpeg", &self.cfg.player.ffmpeg_path).ok();
         if let Some(s) = &mut self.session {
             // A new provider or language makes the old translations stale.

@@ -1,5 +1,11 @@
 # Glossplay
 
+## Версия с Jimaku
+
+Форк [Magerko/glossplay](https://github.com/Magerko/glossplay) с автозагрузкой японских субтитров при открытии локальной серии. Вставь [ключ Jimaku](https://jimaku.cc/account) в **Настройки → Субтитры**, включи автозагрузку и сохрани настройки. Если есть несколько релизов, плеер предложит выбрать подходящий и запомнит его для сезона. [Подробная инструкция](docs/jimaku.ru.md).
+
+Ссылки на релизы ниже ведут к исходному проекту. В его сборках этой функции нет.
+
 [English](README.md) · **Русский** · [Українська](README.uk.md) · [中文](README.zh.md)
 
 [![Релиз](https://img.shields.io/github/v/release/Magerko/glossplay?label=%D1%80%D0%B5%D0%BB%D0%B8%D0%B7&color=5EC9A8)](https://github.com/Magerko/glossplay/releases/latest)

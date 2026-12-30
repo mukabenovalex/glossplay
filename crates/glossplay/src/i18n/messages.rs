@@ -25,6 +25,27 @@ macro_rules! messages {
 }
 
 messages! {
+    JimakuMenu => ["Find Japanese subtitles on Jimaku…", "Найти японские субтитры на Jimaku…", "Знайти японські субтитри на Jimaku…"],
+    JimakuEnable => ["Auto-load Japanese subtitles and set video language to Japanese", "Автозагрузка с Jimaku (язык видео сменится на японский)", "Завантажувати субтитри з Jimaku й вибрати японську мову відео"],
+    JimakuPrivacy => ["For local episodes without Japanese text tracks, send the series title and episode number to Jimaku. No audio or video is sent.", "Если нет японских текстовых субтитров, в Jimaku отправляются название сериала и номер серии. Видео и звук остаются на компьютере.", "Якщо немає японських текстових субтитрів, до Jimaku надсилається назва серіалу й номер серії. Відео та звук залишаються на комп’ютері."],
+    JimakuKeyHelp => ["Stored in config.toml. You can set JIMAKU_API_KEY instead.", "Ключ хранится в config.toml. Можно использовать переменную JIMAKU_API_KEY.", "Ключ зберігається в config.toml. Можна скористатися змінною JIMAKU_API_KEY."],
+    JimakuGetKey => ["Get an API key at jimaku.cc/account", "Получить ключ API на jimaku.cc/account", "Отримати ключ API на jimaku.cc/account"],
+    JimakuLang => ["Select Japanese in Languages to resume automatic search.", "Для автопоиска выбери японский язык видео во вкладке «Языки».", "Для автопошуку виберіть японську мову відео на вкладці «Мови»."],
+    JimakuKey => ["Enter your Jimaku key in Settings → Subtitles.", "Введи ключ Jimaku в разделе «Настройки → Субтитры».", "Введіть ключ Jimaku в розділі «Налаштування → Субтитри»."],
+    JimakuTitle => ["Anime title", "Название аниме", "Назва аніме"],
+    JimakuEpisode => ["Episode", "Серия", "Серія"],
+    JimakuPickEntry => ["Choose the series and season", "Выбери сериал и сезон", "Виберіть серіал і сезон"],
+    JimakuPickFile => ["Choose subtitles. This release will be preferred for the next episodes.", "Выбери субтитры. Для следующих серий плеер запомнит этот релиз.", "Виберіть субтитри. Для наступних серій програвач запам’ятає цей реліз."],
+    JimakuNone => ["No match. Check the title and episode in Subtitles → Jimaku.", "Совпадений нет. Проверь название и номер серии в меню «Субтитры → Jimaku».", "Збігів немає. Перевірте назву й номер серії в меню «Субтитри → Jimaku»."],
+    JimakuUnknown => ["Cannot read the episode number. Try Subtitles → Jimaku.", "Не удалось определить номер серии. Укажи его в меню «Субтитры → Jimaku».", "Не вдалося визначити номер серії. Задайте його в меню «Субтитри → Jimaku»."],
+    JimakuInvalid => ["Jimaku rejected the API key. Check Settings → Subtitles.", "Jimaku отклонил ключ API. Проверь «Настройки → Субтитры».", "Jimaku відхилив ключ API. Перевірте «Налаштування → Субтитри»."],
+    JimakuLimit => ["Jimaku request limit reached. Try again in a minute.", "Достигнут лимит запросов Jimaku. Повтори через минуту.", "Вичерпано ліміт запитів Jimaku. Повторіть за хвилину."],
+    JimakuFailed => ["Jimaku is unavailable. Try again later.", "Jimaku недоступен. Попробуй позже.", "Jimaku недоступний. Спробуйте пізніше."],
+    JimakuBroken => ["Could not read the subtitles. Try a different release.", "Не удалось прочитать субтитры. Выбери другой релиз.", "Не вдалося прочитати субтитри. Виберіть інший реліз."],
+    JimakuLoaded => ["Japanese subtitles loaded", "Японские субтитры загружены", "Японські субтитри завантажено"],
+    JimakuAll => ["All files for this season", "Все файлы сезона", "Усі файли сезону"],
+    JimakuCache => ["Subtitles loaded, but could not be cached.", "Субтитры открыты, но сохранить их в кэше не удалось.", "Субтитри відкрито, але зберегти їх у кеші не вдалося."],
+
     // Control bar.
     PlayHint => ["Play (Space)", "Воспроизвести (Пробел)", "Відтворити (Пробіл)"],
     PauseHint => ["Pause (Space)", "Пауза (Пробел)", "Пауза (Пробіл)"],

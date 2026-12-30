@@ -589,6 +589,34 @@ pub fn language_text(ui: &egui::Ui, code: &str) -> egui::Atoms<'static> {
 }
 
 fn subtitles(ui: &mut egui::Ui, form: &Form, draft: &mut Config) {
+    ui.strong("Jimaku");
+    let was_enabled = draft.jimaku.enabled;
+    form.check(
+        ui,
+        &mut draft.jimaku.enabled,
+        t(Tr::JimakuEnable),
+        Some(t(Tr::JimakuPrivacy)),
+    );
+    if draft.jimaku.enabled && !was_enabled {
+        draft.general.learn_lang = "ja".into();
+    }
+    form.row(ui, t(Tr::ApiKeyRow), Some(t(Tr::JimakuKeyHelp)), |ui| {
+        form.secret(ui, &mut draft.jimaku.api_key);
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.label(t(Tr::JimakuGetKey));
+        if ui.small_button(t(Tr::CopyWord)).clicked() {
+            ui.ctx().copy_text("https://jimaku.cc/account".into());
+        }
+    });
+    if draft.jimaku.enabled {
+        if gp_core::lang::normalize(&draft.general.learn_lang) != "ja" {
+            ui.label(t(Tr::JimakuLang));
+        } else if crate::jimaku::key(&draft.jimaku).is_empty() {
+            ui.label(t(Tr::JimakuKey));
+        }
+    }
+    ui.separator();
     let s = &mut draft.subtitles;
     form.row(ui, t(Tr::TextSize), None, |ui| {
         form.slider(ui, egui::Slider::new(&mut s.font_size, 16.0..=60.0));

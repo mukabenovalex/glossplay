@@ -6,12 +6,29 @@ pub struct Config {
     pub general: General,
     pub player: Player,
     pub subtitles: Subtitles,
+    pub jimaku: Jimaku,
     pub translation: Translation,
     pub asr: Asr,
     pub tts: Tts,
     pub training: Training,
     pub anki: Anki,
     pub sources: Sources,
+}
+
+/// Off until explicitly enabled. An environment key is never copied into this config.
+#[derive(Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Jimaku {
+    pub enabled: bool,
+    pub api_key: String,
+}
+
+impl std::fmt::Debug for Jimaku {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Jimaku")
+            .field("enabled", &self.enabled)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Config {
