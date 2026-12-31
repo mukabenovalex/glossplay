@@ -20,11 +20,7 @@ pub struct Entry {
     pub japanese: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-pub struct File {
-    pub name: String,
-    pub url: String,
-}
+pub use crate::SubtitleFile as File;
 
 /// Jimaku's anime search matches romaji, Japanese and English titles.
 pub fn search(key: &str, title: &str) -> Result<Vec<Entry>, AiError> {

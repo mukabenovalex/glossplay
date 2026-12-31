@@ -1,5 +1,6 @@
 pub mod anki;
 pub mod asr;
+pub mod assrt;
 pub mod download;
 mod http;
 pub mod jimaku;
@@ -12,6 +13,22 @@ pub mod tts;
 mod testserver;
 
 use std::fmt;
+
+/// A provider may return a temporary download URL with a signature in it.
+/// Only the display name belongs in diagnostics.
+#[derive(Clone, serde::Deserialize)]
+pub struct SubtitleFile {
+    pub name: String,
+    pub url: String,
+}
+
+impl fmt::Debug for SubtitleFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SubtitleFile")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AiError {

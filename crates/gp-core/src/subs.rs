@@ -49,6 +49,36 @@ impl fmt::Display for SubError {
 
 impl std::error::Error for SubError {}
 
+/// ASSRT also hosts older Chinese subs without a Unicode byte order mark.
+/// Restrict legacy Chinese decoding to this source so local Windows-1251
+/// tracks keep their usual behaviour.
+pub fn parse_chinese_subtitles(bytes: &[u8], name: &str) -> Result<Vec<Cue>, SubError> {
+    if bytes.len() > MAX_SUBTITLE_BYTES {
+        return Err(SubError::TooLarge);
+    }
+    let hint = name
+        .rsplit_once('.')
+        .and_then(|(_, ext)| SubFormat::from_extension(ext));
+    if encoding_rs::Encoding::for_bom(bytes).is_some() || std::str::from_utf8(bytes).is_ok() {
+        return parse_subtitles(bytes, hint);
+    }
+    let lower = name.to_ascii_lowercase();
+    let traditional = lower.contains('繁')
+        || ["big5", "cht", "hant", "zhtw", "zh-tw"]
+            .iter()
+            .any(|tag| lower.contains(tag));
+    let mut encodings = [encoding_rs::GB18030, encoding_rs::BIG5];
+    if traditional {
+        encodings.reverse();
+    }
+    for enc in encodings {
+        if let Some(decoded) = enc.decode_without_bom_handling_and_without_replacement(bytes) {
+            return parse_subtitles(decoded.as_bytes(), hint);
+        }
+    }
+    Err(SubError::UnknownFormat)
+}
+
 pub fn parse_subtitles(bytes: &[u8], hint: Option<SubFormat>) -> Result<Vec<Cue>, SubError> {
     if bytes.len() > MAX_SUBTITLE_BYTES {
         return Err(SubError::TooLarge);
@@ -607,6 +637,20 @@ mod tests {
             start,
             end,
             text: text.into(),
+        }
+    }
+
+    #[test]
+    fn legacy_chinese_subtitles_and_unicode() {
+        for (name, enc, line) in [
+            ("EP02.chs.srt", encoding_rs::GB18030, "音乐和银行"),
+            ("EP02.cht.srt", encoding_rs::BIG5, "音樂和銀行"),
+            ("EP02.zh.srt", encoding_rs::UTF_8, "你好！"),
+        ] {
+            let text = format!("1\n00:00:00,000 --> 00:00:02,000\n{line}\n");
+            let (bytes, _, bad) = enc.encode(&text);
+            assert!(!bad);
+            assert_eq!(parse_chinese_subtitles(&bytes, name).unwrap()[0].text, line);
         }
     }
 

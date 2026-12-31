@@ -28,6 +28,28 @@ pub fn text(key: Tr) -> &'static str {
         Tr::JimakuAll => "本季所有文件",
         Tr::JimakuCache => "已加载字幕，但无法缓存。",
 
+        Tr::AssrtMenu => "在 ASSRT 查找中文字幕…",
+        Tr::AssrtEnable => "自动下载 ASSRT 字幕并将视频语言设为中文",
+        Tr::AssrtPrivacy => {
+            "本地视频缺少中文文本字幕时，向 ASSRT 发送片名、季数和集数。视频和音频保留在本地。"
+        }
+        Tr::AssrtToken => "ASSRT API 令牌",
+        Tr::AssrtTokenHelp => "令牌保存在 config.toml，也可以使用环境变量 ASSRT_API_TOKEN。",
+        Tr::AssrtGetKey => "获取令牌",
+        Tr::AssrtLang => "在语言设置中选择中文以恢复自动搜索。",
+        Tr::AssrtKey => "请在设置 → 字幕中输入 ASSRT 令牌。",
+        Tr::AssrtTitle => "片名或集数，例如 时光代理人 S01E02",
+        Tr::AssrtPickEntry => "选择字幕版本",
+        Tr::AssrtPickFile => "选择中文字幕文件",
+        Tr::AssrtNone => "未找到匹配项。请在字幕 → ASSRT 中修改搜索词。",
+        Tr::AssrtUnknown => "请在字幕 → ASSRT 中输入片名。",
+        Tr::AssrtInvalid => "ASSRT 拒绝了令牌，请检查设置 → 字幕。",
+        Tr::AssrtLimit => "已达到 ASSRT 请求上限，请稍后再试。",
+        Tr::AssrtFailed => "ASSRT 暂时不可用，请稍后重试。",
+        Tr::AssrtLoaded => "已加载中文字幕",
+        Tr::Pinyin => "在中文字幕上方显示拼音",
+        Tr::PinyinHelp => "带声调的普通话拼音，支持离线使用和本地字幕。",
+
         // Control bar.
         Tr::PlayHint => "播放（空格）",
         Tr::PauseHint => "暂停（空格）",

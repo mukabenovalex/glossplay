@@ -6,7 +6,8 @@ pub struct Config {
     pub general: General,
     pub player: Player,
     pub subtitles: Subtitles,
-    pub jimaku: Jimaku,
+    pub jimaku: SubtitleService,
+    pub assrt: SubtitleService,
     pub translation: Translation,
     pub asr: Asr,
     pub tts: Tts,
@@ -18,14 +19,14 @@ pub struct Config {
 /// Off until explicitly enabled. An environment key is never copied into this config.
 #[derive(Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
-pub struct Jimaku {
+pub struct SubtitleService {
     pub enabled: bool,
     pub api_key: String,
 }
 
-impl std::fmt::Debug for Jimaku {
+impl std::fmt::Debug for SubtitleService {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Jimaku")
+        f.debug_struct("SubtitleService")
             .field("enabled", &self.enabled)
             .finish_non_exhaustive()
     }
@@ -155,6 +156,8 @@ pub struct Subtitles {
     pub show_primary: bool,
     pub show_secondary: bool,
     pub auto_translate: bool,
+    /// Offline pronunciation above Chinese text only.
+    pub pinyin: bool,
 }
 
 impl Default for Subtitles {
@@ -169,6 +172,7 @@ impl Default for Subtitles {
             show_primary: true,
             show_secondary: true,
             auto_translate: true,
+            pinyin: true,
         }
     }
 }

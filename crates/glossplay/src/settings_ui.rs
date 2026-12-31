@@ -612,10 +612,45 @@ fn subtitles(ui: &mut egui::Ui, form: &Form, draft: &mut Config) {
     if draft.jimaku.enabled {
         if gp_core::lang::normalize(&draft.general.learn_lang) != "ja" {
             ui.label(t(Tr::JimakuLang));
-        } else if crate::jimaku::key(&draft.jimaku).is_empty() {
+        } else if crate::lookup::Provider::Jimaku.key(draft).is_empty() {
             ui.label(t(Tr::JimakuKey));
         }
     }
+    ui.separator();
+    ui.strong("ASSRT · 中文");
+    let was_enabled = draft.assrt.enabled;
+    form.check(
+        ui,
+        &mut draft.assrt.enabled,
+        t(Tr::AssrtEnable),
+        Some(t(Tr::AssrtPrivacy)),
+    );
+    if draft.assrt.enabled && !was_enabled {
+        draft.general.learn_lang = "zh".into();
+    }
+    form.row(ui, t(Tr::AssrtToken), Some(t(Tr::AssrtTokenHelp)), |ui| {
+        form.secret(ui, &mut draft.assrt.api_key);
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.label(t(Tr::AssrtGetKey));
+        ui.hyperlink_to("assrt.net", "https://assrt.net/usercp.php");
+        if ui.small_button(t(Tr::CopyWord)).clicked() {
+            ui.ctx().copy_text("https://assrt.net/usercp.php".into());
+        }
+    });
+    if draft.assrt.enabled {
+        if gp_core::lang::normalize(&draft.general.learn_lang) != "zh" {
+            ui.label(t(Tr::AssrtLang));
+        } else if crate::lookup::Provider::Assrt.key(draft).is_empty() {
+            ui.label(t(Tr::AssrtKey));
+        }
+    }
+    form.check(
+        ui,
+        &mut draft.subtitles.pinyin,
+        t(Tr::Pinyin),
+        Some(t(Tr::PinyinHelp)),
+    );
     ui.separator();
     let s = &mut draft.subtitles;
     form.row(ui, t(Tr::TextSize), None, |ui| {

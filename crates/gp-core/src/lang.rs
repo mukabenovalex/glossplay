@@ -74,7 +74,7 @@ pub fn normalize(tag: &str) -> String {
         "rus" => "ru",
         "ukr" => "uk",
         "jpn" => "ja",
-        "zho" | "chi" | "cmn" => "zh",
+        "zho" | "chi" | "cmn" | "chs" | "cht" | "zhcn" | "zhtw" => "zh",
         "kor" => "ko",
         "ger" | "deu" => "de",
         "fre" | "fra" => "fr",

@@ -60,7 +60,7 @@ pub struct App {
     pub player: Player,
     pub video: VideoSurface,
     pub jobs: Jobs,
-    pub jimaku: crate::jimaku::State,
+    pub lookup: crate::lookup::State,
     pub session: Option<Session>,
     generation: u64,
     pub snap: Snapshot,
@@ -181,6 +181,17 @@ impl App {
         crate::components::set_root(&cfg.general.components_dir);
 
         let player = Player::new(&cfg.player).map_err(|e| e.to_string())?;
+        // The multipass renderer in Ubuntu's libmpv can produce black
+        // frames under llvmpipe. Only use the single pass on software GL.
+        #[cfg(target_os = "linux")]
+        if let Some(gl) = &cc.gl {
+            use eframe::glow::{HasContext, RENDERER};
+            // SAFETY: eframe created the current context on this UI thread.
+            let renderer = unsafe { gl.get_parameter_string(RENDERER) };
+            if renderer.starts_with("llvmpipe") || renderer.starts_with("softpipe") {
+                player.mpv.set("gpu-dumb-mode", "yes");
+            }
+        }
         let quiet = launch.selftest.is_some();
         let dub_save = launch.selftest.as_ref().and_then(|p| p.dub_save.clone());
         // A recording sends the sound into files, and must keep it to be of any use.
@@ -237,7 +248,7 @@ impl App {
             player,
             video: VideoSurface::new(render),
             jobs,
-            jimaku: Default::default(),
+            lookup: Default::default(),
             pending_url: None,
             session: None,
             generation: 0,
@@ -361,7 +372,7 @@ impl App {
             .and_then(gp_core::SubFormat::from_extension)
             .is_some();
         if is_subtitle && self.session.is_some() {
-            self.cancel_jimaku(false);
+            self.cancel_lookup(false);
             self.add_external_subtitle(media.to_owned(), None, true);
             return;
         }
@@ -386,7 +397,7 @@ impl App {
                 .map_or_else(|_| media.to_owned(), |p| p.to_string_lossy().into_owned())
         };
         let media = media.as_str();
-        self.jimaku = Default::default();
+        self.lookup = Default::default();
         self.generation += 1;
         self.tokens.clear();
         self.popup = None;
@@ -549,7 +560,7 @@ impl App {
                 self.ensure_loaded(i);
             }
         }
-        if !self.auto_jimaku() {
+        if !self.auto_lookup() {
             self.auto_asr_if_needed();
         }
     }
@@ -848,12 +859,12 @@ impl App {
                 self.panel_busy = false;
             }
             match msg {
-                Msg::Jimaku {
+                Msg::SubtitleLookup {
                     generation,
                     request,
                     result,
                 } if Some(generation) == current => {
-                    self.jimaku_result(request, result);
+                    self.lookup_result(request, result);
                 }
                 Msg::TrackLoaded {
                     generation,
@@ -1005,7 +1016,7 @@ impl App {
     /// when nothing there has to go now, for the lines shown in the sidebar.
     fn request_translations(&mut self) {
         // A temporary default (e.g. the Russian track) is not the text to translate.
-        if self.jimaku.pending_auto() {
+        if self.lookup.pending_auto() {
             return;
         }
         let Some(s) = &mut self.session else { return };
@@ -1245,8 +1256,9 @@ impl App {
         }
         let shell_changed = new.general.shell_integration != self.cfg.general.shell_integration;
         let (old_tts, old_lang) = (self.cfg.tts.clone(), self.cfg.general.native_lang.clone());
-        let lookup_changed =
-            self.cfg.jimaku != new.jimaku || self.cfg.general.learn_lang != new.general.learn_lang;
+        let lookup_changed = self.cfg.jimaku != new.jimaku
+            || self.cfg.assrt != new.assrt
+            || self.cfg.general.learn_lang != new.general.learn_lang;
         self.cfg = new;
         crate::components::set_root(&self.cfg.general.components_dir);
         let tts = &self.cfg.tts;
@@ -1284,19 +1296,14 @@ impl App {
         self.translator = make_translator(&self.cfg);
         self.trainer.autopause = self.cfg.training.autopause;
         if lookup_changed {
-            let deferred = self.jimaku.pending_auto();
-            self.cancel_jimaku(false);
-            if !self.auto_jimaku() {
+            let deferred = self.lookup.pending_auto();
+            self.cancel_lookup(false);
+            if !self.auto_lookup() {
                 // Turning auto-lookup on while a video is playing should also
-                // select an existing Japanese text track without a network trip.
-                if self.cfg.jimaku.enabled
-                    && self.cfg.general.learn_lang == "ja"
+                // select an existing track without a network trip.
+                if let Some(provider) = crate::lookup::Provider::active(&self.cfg)
                     && self.session.as_ref().is_some_and(|s| {
-                        !s.is_url()
-                            && s.tracks_discovered
-                            && s.tracks
-                                .iter()
-                                .any(|tr| tr.is_text() && tr.track.lang.as_deref() == Some("ja"))
+                        !s.is_url() && s.tracks_discovered && provider.has_track(s)
                     })
                 {
                     self.choose_default_tracks();

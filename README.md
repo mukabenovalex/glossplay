@@ -1,8 +1,10 @@
 # Glossplay
 
-## Jimaku edition
+## Jimaku and ASSRT edition
 
 This fork of [Magerko/glossplay](https://github.com/Magerko/glossplay) adds automatic Japanese subtitle lookup for local episodes. [Get a Jimaku API key](https://jimaku.cc/account), enable **Settings → Subtitles → Jimaku** and enter the key or set `JIMAKU_API_KEY`. Enabling it sets the video language to Japanese. Automatic lookup sends a title and episode number to Jimaku when no Japanese text track or cached copy is available. If several releases match, pick one to use for the season. **Subtitles → Find Japanese subtitles on Jimaku…** lets you correct a title or release. See the [Russian guide](docs/jimaku.ru.md).
+
+For Chinese, enable **Settings → Subtitles → ASSRT** and enter a [personal ASSRT token](https://assrt.net/usercp.php) or set `ASSRT_API_TOKEN`. Chinese subtitles are provided by [ASSRT](https://assrt.net/). When no tagged Chinese text track or cache is available, the player searches by title and episode for local videos. Switch the video language between Chinese and Japanese to select the service. **Subtitles → Show pinyin above Chinese subtitles** toggles offline Mandarin readings, including for your own text tracks. See the [Russian guide](docs/assrt.ru.md).
 
 The release links below refer to the original project. Those binaries do not include this fork’s changes.
 

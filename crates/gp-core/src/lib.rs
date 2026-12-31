@@ -4,6 +4,7 @@ pub mod dub_plan;
 pub mod lang;
 pub mod loudness;
 pub mod media_key;
+pub mod pinyin;
 pub mod scratch;
 pub mod sentences;
 pub mod subs;

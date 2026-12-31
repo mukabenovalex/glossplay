@@ -12,3 +12,4 @@ encoding_rs = "0.8"
 jieba-rs = "0.11"
 lindera = { version = "6", features = ["embed-ipadic"] }
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
+pinyin_pro = "3.29.4"

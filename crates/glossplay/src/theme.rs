@@ -239,7 +239,17 @@ fn system_fonts() -> Scripts {
                 ),
                 Face("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc", 1),
             ],
-            symbols: &[],
+            symbols: &[
+                Face(
+                    "/usr/share/fonts/truetype/noto/NotoSansSymbols2-Regular.ttf",
+                    0,
+                ),
+                Face(
+                    "/usr/share/fonts/truetype/noto/NotoSansSymbols-Regular.ttf",
+                    0,
+                ),
+                Face("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 0),
+            ],
         }
     }
 }
@@ -276,25 +286,32 @@ pub fn install_fonts(ctx: &egui::Context, chinese_first: bool) {
         names
     };
     let latin = load_all(&mut fonts, scripts.latin);
-    let zh = load_all(&mut fonts, scripts.zh);
+    let mut zh = load_all(&mut fonts, scripts.zh);
     let mut ja = load_all(&mut fonts, scripts.ja);
     let ko = load_all(&mut fonts, scripts.ko);
     let symbols = load_all(&mut fonts, scripts.symbols);
 
-    // Windows can be installed without the optional Japanese font pack.
+    // A system may lack one or both CJK font packs.
     // Resolve the portable fallback from the executable, never the video's directory.
-    if ja.is_empty()
+    if (ja.is_empty() || zh.is_empty())
         && let Ok(exe) = std::env::current_exe()
         && let Some(root) = exe.parent()
         && let Ok(bytes) = std::fs::read(root.join("fonts/NotoSansCJK-Regular.ttc"))
         && bytes.starts_with(b"ttcf")
     {
-        let name = "portable:NotoSansCJK-JP".to_owned();
-        fonts.font_data.insert(
-            name.clone(),
-            Arc::new(FontData::from_blob(Arc::new(bytes), 0)),
-        );
-        ja.push(name);
+        let data = Arc::new(bytes);
+        for (faces, name, index) in [
+            (&mut ja, "portable:NotoSansCJK-JP", 0),
+            (&mut zh, "portable:NotoSansCJK-SC", 2),
+        ] {
+            if faces.is_empty() {
+                fonts.font_data.insert(
+                    name.to_owned(),
+                    Arc::new(FontData::from_blob(data.clone(), index)),
+                );
+                faces.push(name.to_owned());
+            }
+        }
     }
 
     // Otherwise Japanese goes first, since kana-only text is the most common reason to need

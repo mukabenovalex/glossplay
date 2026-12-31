@@ -176,12 +176,19 @@ mod tests {
         let path = temp.join("config.toml");
         let mut cfg = Config::default();
         cfg.jimaku.api_key = "private-example-key".into();
-        assert!(!format!("{cfg:?}").contains("private-example-key"));
+        cfg.assrt.api_key = "private-example-token".into();
+        assert!(!format!("{cfg:?}").contains("private-example"));
         for existing in [false, true] {
             if existing {
                 std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
             }
             save_to(&path, &mut cfg, &mut None).unwrap();
+            assert_eq!(
+                Config::from_toml(&std::fs::read_to_string(&path).unwrap())
+                    .unwrap()
+                    .assrt,
+                cfg.assrt
+            );
             assert_eq!(
                 std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
                 0o600

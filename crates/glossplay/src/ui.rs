@@ -1,6 +1,7 @@
 use crate::app::{App, Async, SidebarTab};
 use crate::i18n::{Tr, t, tf, tk};
 use crate::keys;
+use crate::lookup::Provider;
 use crate::session::{Load, Origin, Secondary};
 use crate::settings_ui::SettingsTab;
 use crate::substyle::{self, Position, SubStyle};
@@ -26,7 +27,8 @@ pub struct SubtitlePicks {
     pick_secondary: Option<Secondary>,
     toggle_asr: bool,
     add_file: bool,
-    jimaku: bool,
+    lookup: Option<Provider>,
+    toggle_pinyin: bool,
     save_srt: Option<bool>,
     pick_audio: Option<i64>,
     toggle_autopause: bool,
@@ -51,7 +53,8 @@ impl SubtitlePicks {
             pick_secondary: None,
             toggle_asr: false,
             add_file: false,
-            jimaku: false,
+            lookup: None,
+            toggle_pinyin: false,
             save_srt: None,
             pick_audio: None,
             toggle_autopause: false,
@@ -136,7 +139,7 @@ impl eframe::App for App {
             .show(ui, |ui| self.stage(ui));
         self.word_popup(&ctx);
         self.search_window(&ctx);
-        self.jimaku_window(&ctx);
+        self.lookup_window(&ctx);
         self.settings_window(&ctx);
         self.help_window(&ctx);
         self.info_window(&ctx);
@@ -374,8 +377,8 @@ impl App {
                     self.info_open = false;
                 } else if self.settings_draft.is_some() {
                     self.settings_draft = None;
-                } else if self.jimaku.open {
-                    self.cancel_jimaku(true);
+                } else if self.lookup.open {
+                    self.cancel_lookup(true);
                 } else if self.search_ui.open {
                     self.close_search();
                 } else if self.popup.is_some() {
@@ -443,7 +446,7 @@ impl App {
             || self.asr_setup.dialog_open
             || self.tts_setup.dialog_open
             || self.search_ui.open
-            || self.jimaku.open
+            || self.lookup.open
     }
 
     pub fn controls_visible(&self) -> bool {
@@ -755,40 +758,67 @@ impl App {
         } else {
             lines.iter().rev().collect()
         };
+        let pinyin = !lines.is_empty()
+            && self.cfg.subtitles.pinyin
+            && gp_core::pinyin::applies(lang, &self.cfg.general.learn_lang);
         for line in ordered {
             let tokens = self.tokens_for(track_index, line.cue, &line.text, lang);
             let font = FontId::new(size, theme::subs_family(lang, &line.text));
-            // Lay the words out in rows by hand: every word needs its own hit box.
-            let mut rows: Vec<Vec<(usize, Arc<egui::Galley>)>> = vec![Vec::new()];
-            let mut row_width = 0.0;
+            let readings = pinyin.then(|| {
+                ui.memory_mut(|mem| {
+                    let cache = mem.caches.cache::<PinyinCache>();
+                    cache.get((line.text.as_str(), tokens.as_slice())).clone()
+                })
+            });
+            // A word and its reading wrap as one unit and share the same click target.
+            let mut rows = Vec::new();
+            let mut row = SubtitleRow::default();
             for (i, token) in tokens.iter().enumerate() {
                 let piece = &line.text[token.range.clone()];
                 if piece.contains('\n') {
-                    rows.push(Vec::new());
-                    row_width = 0.0;
+                    rows.push(std::mem::take(&mut row));
                     continue;
                 }
                 let galley =
                     ui.painter()
                         .layout_no_wrap(piece.to_owned(), font.clone(), look.original);
-                let width = galley.size().x;
-                if row_width + width > max_width && row_width > 0.0 {
-                    rows.push(Vec::new());
-                    row_width = 0.0;
+                let reading = readings
+                    .as_ref()
+                    .and_then(|r| r.get(i))
+                    .filter(|s| !s.is_empty())
+                    .map(|s| {
+                        ui.painter().layout_no_wrap(
+                            s.clone(),
+                            FontId::proportional(size * 0.58),
+                            look.original,
+                        )
+                    });
+                let mut width = galley.size().x;
+                if let Some(g) = &reading {
+                    width = width.max(g.size().x + size * 0.2);
                 }
-                if row_width == 0.0 && piece.trim().is_empty() {
+                if row.width + width > max_width && row.width > 0.0 {
+                    rows.push(std::mem::take(&mut row));
+                }
+                if row.width == 0.0 && piece.trim().is_empty() {
                     continue;
                 }
-                row_width += width;
-                rows.last_mut().unwrap().push((i, galley));
+                row.width += width;
+                if let Some(g) = &reading {
+                    row.ruby_height = row.ruby_height.max(g.size().y);
+                }
+                row.pieces.push(SubtitlePiece {
+                    i,
+                    galley,
+                    width,
+                    reading,
+                });
             }
-            rows.retain(|r| !r.is_empty());
-            let row_height = size * 1.3;
-            let block_height = rows.len() as f32 * row_height;
-            let widest = rows
-                .iter()
-                .map(|r| r.iter().map(|(_, g)| g.size().x).sum::<f32>())
-                .fold(0.0, f32::max);
+            rows.push(row);
+            rows.retain(|r| !r.pieces.is_empty());
+            let text_height = size * 1.3;
+            let block_height = rows.iter().map(|r| text_height + r.ruby_height).sum();
+            let widest = rows.iter().map(|r| r.width).fold(0.0, f32::max);
             let block_top = draw.top_of(*y, block_height);
             let block = Rect::from_min_size(
                 pos2(rect.center().x - widest / 2.0, block_top),
@@ -798,16 +828,20 @@ impl App {
                 ui.painter()
                     .rect_filled(block.expand2(vec2(12.0, 4.0)), 8.0, plate);
             }
-            for (r, row) in rows.iter().enumerate() {
-                let width: f32 = row.iter().map(|(_, g)| g.size().x).sum();
-                let mut x = rect.center().x - width / 2.0;
-                let top = block.top() + r as f32 * row_height;
-                for (i, galley) in row {
-                    let token = &tokens[*i];
+            let mut top = block.top();
+            for row in rows {
+                let mut x = rect.center().x - row.width / 2.0;
+                let row_height = text_height + row.ruby_height;
+                for piece in &row.pieces {
+                    let (i, galley) = (piece.i, &piece.galley);
+                    let token = &tokens[i];
                     let word_rect =
-                        Rect::from_min_size(pos2(x, top), vec2(galley.size().x, row_height));
-                    let at = pos2(x, top + (row_height - galley.size().y) / 2.0);
-                    x += galley.size().x;
+                        Rect::from_min_size(pos2(x, top), vec2(piece.width, row_height));
+                    let at = pos2(
+                        word_rect.center().x - galley.size().x / 2.0,
+                        top + row.ruby_height + (text_height - galley.size().y) / 2.0,
+                    );
+                    x += piece.width;
                     if token.kind != TokenKind::Word {
                         substyle::paint(
                             ui.painter(),
@@ -820,16 +854,12 @@ impl App {
                         continue;
                     }
                     let word = &line.text[token.range.clone()];
-                    crate::control::word_drawn(track_index, line.cue, *i, word_rect);
+                    crate::control::word_drawn(track_index, line.cue, i, word_rect);
                     let resp = words_live.then(|| {
-                        ui.interact(
-                            word_rect,
-                            Id::unique(("word", line.cue, *i)),
-                            Sense::click(),
-                        )
+                        ui.interact(word_rect, Id::unique(("word", line.cue, i)), Sense::click())
                     });
                     let hovered = resp.as_ref().is_some_and(|r| r.hovered());
-                    let selected = open_token == Some((line.cue, *i));
+                    let selected = open_token == Some((line.cue, i));
                     if hovered || selected {
                         ui.painter().rect_filled(
                             word_rect.expand2(vec2(2.0, 0.0)),
@@ -840,9 +870,23 @@ impl App {
                     if hovered {
                         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                     }
+                    if let Some(g) = &piece.reading {
+                        let ruby_at = pos2(
+                            word_rect.center().x - g.size().x / 2.0,
+                            top + row.ruby_height - g.size().y,
+                        );
+                        substyle::paint(
+                            ui.painter(),
+                            ruby_at,
+                            g.clone(),
+                            look.original,
+                            look,
+                            scale * 0.7,
+                        );
+                    }
                     substyle::paint(ui.painter(), at, galley.clone(), look.original, look, scale);
                     if self.saved_words.contains(&word.to_lowercase()) {
-                        let under = word_rect.bottom() - row_height * 0.1;
+                        let under = word_rect.bottom() - text_height * 0.1;
                         ui.painter().line_segment(
                             [
                                 pos2(word_rect.left(), under),
@@ -853,7 +897,7 @@ impl App {
                     }
                     if let Some(r) = resp {
                         if r.clicked() {
-                            clicked = Some((word.to_owned(), line.cue, *i, word_rect.center_top()));
+                            clicked = Some((word.to_owned(), line.cue, i, word_rect.center_top()));
                         }
                         // The word sits on the picture, so it opens the picture's menu.
                         if r.secondary_clicked() {
@@ -861,6 +905,7 @@ impl App {
                         }
                     }
                 }
+                top += row_height;
             }
             *y = draw.next(*y, block_height + 10.0);
         }
@@ -904,7 +949,7 @@ impl App {
             if icon_button(ui, "⏭", t(Tr::NextLineHint)) {
                 self.cue_nav(1);
             }
-            if icon_button(ui, "🔁", t(Tr::RepeatLineHint)) {
+            if icon_button(ui, "↻", t(Tr::RepeatLineHint)) {
                 self.cue_nav(0);
             }
             ui.label(RichText::new(clock).color(theme::DARK.muted).monospace());
@@ -1183,15 +1228,28 @@ impl App {
             }
             ui.separator();
             if !s.is_url() {
-                ui.horizontal(|ui| {
-                    if ui.button(t(Tr::JimakuMenu)).clicked() {
-                        p.jimaku = true;
-                        ui.close();
-                    }
-                    if settings_gear(ui, SettingsTab::Subtitles) {
-                        p.open_settings = Some(Some(SettingsTab::Subtitles));
-                    }
-                });
+                for (provider, text) in [
+                    (Provider::Jimaku, Tr::JimakuMenu),
+                    (Provider::Assrt, Tr::AssrtMenu),
+                ] {
+                    ui.horizontal(|ui| {
+                        if ui.button(t(text)).clicked() {
+                            p.lookup = Some(provider);
+                            ui.close();
+                        }
+                        if settings_gear(ui, SettingsTab::Subtitles) {
+                            p.open_settings = Some(Some(SettingsTab::Subtitles));
+                        }
+                    });
+                }
+            }
+            if Provider::Assrt.has_track(s)
+                || gp_core::lang::normalize(&self.cfg.general.learn_lang) == "zh"
+            {
+                let mut visible = self.cfg.subtitles.pinyin;
+                let toggle = ui.checkbox(&mut visible, t(Tr::Pinyin));
+                crate::record::place("pinyin", toggle.rect);
+                p.toggle_pinyin = toggle.changed();
             }
             let label = if asr_running {
                 t(Tr::StopTranscribing)
@@ -1336,7 +1394,8 @@ impl App {
             pick_secondary,
             toggle_asr,
             add_file,
-            jimaku,
+            lookup,
+            toggle_pinyin,
             save_srt,
             pick_audio,
             toggle_autopause,
@@ -1402,11 +1461,19 @@ impl App {
         if open_search {
             self.open_search(None);
         }
-        if jimaku {
-            self.manual_jimaku();
+        if let Some(provider) = lookup {
+            self.manual_lookup(provider);
+        }
+        if toggle_pinyin {
+            self.cfg.subtitles.pinyin = !self.cfg.subtitles.pinyin;
+            if !self.quiet
+                && let Err(e) = crate::paths::save_config(&mut self.cfg)
+            {
+                self.toast(tf(Tr::CouldNotSaveSettings, &[&e]));
+            }
         }
         if pick_primary.is_some() || pick_secondary.is_some() || toggle_asr {
-            self.cancel_jimaku(false);
+            self.cancel_lookup(false);
         }
         if let Some(choice) = pick_primary {
             self.select_primary(choice);
@@ -1934,6 +2001,33 @@ pub fn subtitle_preview(ui: &mut egui::Ui, subs: &gp_core::config::Subtitles) {
             }
         }
     });
+}
+
+/// Keep only the visible cues in memory. The text and token ranges are part of
+/// the key because live captions can change while the cue index stays the same.
+type PinyinCache = egui::cache::FrameCache<Arc<Vec<String>>, ReadPinyin>;
+
+#[derive(Default)]
+struct ReadPinyin;
+
+impl egui::cache::ComputerMut<(&str, &[gp_core::Token]), Arc<Vec<String>>> for ReadPinyin {
+    fn compute(&mut self, (text, tokens): (&str, &[gp_core::Token])) -> Arc<Vec<String>> {
+        Arc::new(gp_core::pinyin::for_tokens(text, tokens))
+    }
+}
+
+#[derive(Default)]
+struct SubtitleRow {
+    pieces: Vec<SubtitlePiece>,
+    width: f32,
+    ruby_height: f32,
+}
+
+struct SubtitlePiece {
+    i: usize,
+    galley: Arc<egui::Galley>,
+    width: f32,
+    reading: Option<Arc<egui::Galley>>,
 }
 
 /// Where and how a block of subtitle lines is drawn.

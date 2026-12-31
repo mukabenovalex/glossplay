@@ -3,6 +3,7 @@
 mod anki_ui;
 mod app;
 mod asr_setup;
+mod assrt_match;
 mod buffering;
 mod components;
 mod context_menu;
@@ -13,10 +14,10 @@ mod help_ui;
 mod i18n;
 mod icon;
 mod info;
-mod jimaku;
 mod jimaku_match;
 mod jobs;
 mod keys;
+mod lookup;
 mod online;
 mod paths;
 mod player;
@@ -141,7 +142,7 @@ fn main() {
         match arg.as_str() {
             "--help" | "-h" => return println!("{HELP}"),
             "--version" | "-V" => {
-                return println!("glossplay {}-jimaku.1", env!("CARGO_PKG_VERSION"));
+                return println!("glossplay {}-jimaku.2", env!("CARGO_PKG_VERSION"));
             }
             "--selftest" => is_selftest = true,
             "--seconds" => plan.seconds = value().parse().unwrap_or(6.0),
@@ -260,7 +261,7 @@ fn main() {
         selftest: is_selftest.then_some(plan),
     };
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Glossplay · Jimaku")
+        .with_title("Glossplay · Jimaku + ASSRT")
         .with_inner_size(size)
         .with_min_inner_size([640.0, 360.0])
         .with_drag_and_drop(true);
